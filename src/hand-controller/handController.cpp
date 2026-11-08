@@ -3,6 +3,7 @@
 void HandController() {
   SetBtnsHandlers();
   SetP1High();
+  uBit.display.print("C"); // Calibrating
   CalibrateHandAccelerometer();
 
   while (true) {
