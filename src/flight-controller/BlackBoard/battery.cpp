@@ -1,17 +1,19 @@
 #include "battery.h"
-#include "flightController.h"
+#include "../flightController.h"
+#include <algorithm>
+#include <cmath>
 
-const double BATTERY_FACTOR = 5.94; // conversion from ADC reading to mV
-const int UPPER_BATTERY_MV = 4200;
-const int LOWER_BATTERY_MV = 3400;
-const double ALPHA = 0.7; // Smoothing factor [0,1]
-const int CHARGING_THRESHOLD = 750;
+constexpr double BATTERY_FACTOR = 5.94; // conversion from ADC reading to mV
+constexpr int UPPER_BATTERY_MV = 4200;
+constexpr int LOWER_BATTERY_MV = 3400;
+constexpr double ALPHA = 0.7; // Smoothing factor [0,1]
+constexpr int CHARGING_THRESHOLD = 750;
 
 int batteryMilliVolt = 3800;
 static BatteryState batteryState{
   batteryLevel : BatteryLevel::MEDIUMLOW,
   isCharging : false,
-  debugging : false,
+  debugging : true,
 };
 
 static int readBatteryMilliVolt() {
@@ -30,9 +32,9 @@ static double smoothMeasurement(int x) {
 }
 
 static BatteryLevel milliVoltToBatteryLevel(int batteryMilliVolt) {
-  int level =
+  int clampedMilliVolt =
       std::max(LOWER_BATTERY_MV, std::min(UPPER_BATTERY_MV, batteryMilliVolt));
-  level = std::round(21 - (batteryMilliVolt / 200));
+  int level = 21 - clampedMilliVolt / 200;
   return static_cast<BatteryLevel>(level);
 }
 
@@ -42,7 +44,6 @@ void SetBatteryInfo() {
   double meas = readBatteryMilliVolt();
   batteryMilliVolt = smoothMeasurement(meas);
   batteryState.batteryLevel = milliVoltToBatteryLevel(batteryMilliVolt);
-  // uBit.display.scroll(static_cast<uint16_t>(batteryLevel));
 }
 
 /*
@@ -54,8 +55,6 @@ void InitBatteryInfo() {
     meas = readBatteryMilliVolt();
     batteryMilliVolt = smoothMeasurement(meas);
     batteryState.batteryLevel = milliVoltToBatteryLevel(batteryMilliVolt);
-    // uBit.display.scroll(static_cast<uint16_t>(batteryLevel));
-    // uBit.sleep(100);
   }
   // If the measurement is 0 after calibration, battery is not connected
   if (meas == 0) {
