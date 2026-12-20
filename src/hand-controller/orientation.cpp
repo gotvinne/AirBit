@@ -48,7 +48,8 @@ void SetOrientation() {
   int measuredRoll = uBit.accelerometer.getRoll() - rollOffset;
   roll = clampAngles(measuredRoll, ANGULAR_THRESHOLD);
 
-  // uBit.serial.printf("roll: %d, pitch: %d\t", roll, pitch);
+  // DebugValue("pitch", pitch);
+  // DebugValue("roll", roll);
 }
 
 int GetPitch() { return pitch; }
