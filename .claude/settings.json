@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./microbuild.sh CONTROLLER=flight)",
+      "Bash(./microbuild.sh CONTROLLER=hand)"
+    ]
+  }
+}

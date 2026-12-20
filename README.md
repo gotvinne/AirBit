@@ -79,6 +79,7 @@ The configuration json contains several build configurations, such as:
   
 Feed in filepath to microbit-v2-sdk: /Users/geirolatvinnereim/AirBit/microbit-v2-sdk
 
+Build from the repo root: `./microbuild.sh BUILD_DIRECTORY=./src CONTROLLER=flight / hand`. The output is `MICROBIT.hex` which can be flashed to the MicroBit.
 
 ### Troubleshooting
 
@@ -112,7 +113,9 @@ NB! The serial print library on the Microbit does not support floating-point for
 
 ### Linter
 
-We want to utilize a dynamic analysis tool, which can linter codebase, not a static one
+We want to utilize a dynamic analysis tool, which can linter codebase, not a static one. 
+
+The format styles uses default LLVM style. Format rules can be specified adding a .clang-format
 
 Using **clang-format** as dynamic cpp-linter. install and usage:
 This command line tool can only linter one file at a time, so we need to apply recursiveness at src

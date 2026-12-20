@@ -1,5 +1,7 @@
 #include "utilities.h"
 
+extern MicroBit uBit;
+
 static int pulseDirection = 15;
 static int armedPulse = 0;
 
@@ -50,4 +52,14 @@ void DisplayYaw(int yaw, Image &ledDisplay) {
 
 int Clamp(int value, int min, int max) {
   return (value < min) ? min : (value > max) ? max : value;
+}
+
+float Clamp(float value, float min, float max) {
+  return (value < min) ? min : (value > max) ? max : value;
+}
+
+// printf only supports int variable printing and not decimal.
+void DebugValue(const char *name, int value) {
+  uBit.serial.printf("%s%s=%d\x1b[0m ", value < 0 ? "\x1b[31m" : "\x1b[32m",
+                     name, value);
 }
