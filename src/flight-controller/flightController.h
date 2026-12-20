@@ -3,6 +3,7 @@
 #include "BlackBoard/imu.h"
 #include "BlackBoard/servo.h"
 #include "battery.h"
+#include "controlLoop.h"
 #include "pid.h"
 #include "receiver.h"
 #include "ultrasonicSensor.h"
@@ -20,7 +21,8 @@
 
 #define MICROBIT_UBIT_AS_STATIC_OBJECT
 
-const int NUM_MOTORS = 4;
+constexpr int NUM_MOTORS = 4;
+constexpr uint32_t SUPERVISOR_PERIOD_MS = 100; // 10 Hz
 
 enum class State : uint8_t {
   CALIBRATING,
@@ -58,15 +60,9 @@ void SetState(State state);
 
 void SetErrorMessage(const ManagedString &message);
 
-ManagedString GetErrorMessage();
+void UpdatePropellerActuation(MotorIndex motorIndex, float actuation);
 
 uint8_t *GetPropellerActuation();
-
-void InitFlightController();
-
-void UpdatePropellerActuationEqual(uint8_t actuation);
-
-void MotorMixing(uint8_t throttle, int8_t yaw, int8_t pitch, int8_t roll);
 
 void CheckFlightState();
 

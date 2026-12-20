@@ -8,32 +8,32 @@ static FlightState flightState{
   errorMessage : "",
 };
 
-static void updatePropellerActuation(MotorIndex motorIndex, uint8_t actuation) {
-  flightState.propellerActuation[static_cast<uint8_t>(motorIndex)] = actuation;
-}
-
-void InitFlightController() {
+static void initFlightController() {
   InitBatteryInfo();
-  const State &currentState = GetFlightState();
-  if (currentState == State::ERROR) {
+  if (flightState.state == State::ERROR) {
     return;
   }
   InitI2C(); // NB! I2C must be initialized before the servo controller, as the
              // servo controller relies on I2C communication.
-  if (currentState == State::ERROR) {
+  if (flightState.state == State::ERROR) {
     return;
   }
   InitServo();
-  if (currentState == State::ERROR) {
+  if (flightState.state == State::ERROR) {
     return;
   }
   InitIMU();
-  if (currentState == State::ERROR) {
+  if (flightState.state == State::ERROR) {
     return;
   }
 }
 
 const State &GetFlightState() { return flightState.state; }
+
+void UpdatePropellerActuation(MotorIndex motorIndex, float actuation) {
+  flightState.propellerActuation[static_cast<uint8_t>(motorIndex)] =
+      static_cast<uint8_t>(Clamp(actuation, 0.0f, 255.0f) + 0.5f);
+}
 
 uint8_t *GetPropellerActuation() { return flightState.propellerActuation; }
 
@@ -43,36 +43,8 @@ void SetErrorMessage(const ManagedString &message) {
   flightState.errorMessage = message;
 }
 
-ManagedString GetErrorMessage() { return flightState.errorMessage; }
-
-void UpdatePropellerActuationEqual(uint8_t actuation) {
-  for (int i = 0; i < NUM_MOTORS; ++i) {
-    updatePropellerActuation(static_cast<MotorIndex>(i), actuation);
-  }
-  SetPropellerActuation();
-}
-
-void MotorMixing(uint8_t throttle, int8_t yaw, int8_t pitch, int8_t roll) {
-  // Motor mixing algorithm for quadcopter in X configuration
-
-  // FRONT:
-  updatePropellerActuation(MotorIndex::CCW1,
-                           throttle + yaw + pitch +
-                               roll); // Front right motor (CCW)
-  updatePropellerActuation(MotorIndex::CW1, throttle - yaw + pitch -
-                                                roll); // Front left motor (CW)
-
-  // BACK:
-  updatePropellerActuation(MotorIndex::CW2, throttle - yaw - pitch +
-                                                roll); // Back right motor (CW)
-  updatePropellerActuation(MotorIndex::CCW2, throttle + yaw - pitch -
-                                                 roll); // Back left motor (CCW)
-  SetPropellerActuation();
-}
-
 void CheckFlightState() {
-  const State &currentState = GetFlightState();
-  if (currentState == State::ARMED) {
+  if (flightState.state == State::ARMED) {
     SetState(IsDroneArmed() ? State::ARMED : State::IDLE);
     return;
   }
@@ -94,45 +66,37 @@ void CheckFlightState() {
 }
 
 void FlightController() {
-  InitFlightController();
-  if (GetFlightState() == State::ERROR) {
+  initFlightController();
+  if (flightState.state == State::ERROR) {
     while (true) {
-      uBit.display.scroll(GetErrorMessage());
+      uBit.display.scroll(flightState.errorMessage);
       uBit.sleep(1000);
     }
     return;
   }
   SetState(State::IDLE);
 
+  StartControlLoop();
+
   while (true) {
     SetBatteryInfo();
-    FlushRadioBuffer();
-    UpdateIMUMeasurements();
     CheckFlightState();
 
-    const State &currentState = GetFlightState();
-    switch (currentState) {
+    switch (flightState.state) {
     case State::ARMED:
-      UpdateViewIdle();
-      SetPIDActuation();
-      break;
     case State::IDLE:
       UpdateViewIdle();
-      UpdatePropellerActuationEqual(0);
       break;
     case State::LOWBATTERY:
       UpdateViewBatteryLow();
-      UpdatePropellerActuationEqual(0);
       break;
     case State::CHARGING:
       UpdateViewCharging();
-      UpdatePropellerActuationEqual(0);
       break;
     default:
-      UpdatePropellerActuationEqual(0);
-      return; // If going to CALIBRATING or ERROR state
+      break; // CALIBRATING or ERROR: the control loop keeps motors at 0.
     }
 
-    uBit.sleep(100);
+    uBit.sleep(SUPERVISOR_PERIOD_MS);
   }
 }
