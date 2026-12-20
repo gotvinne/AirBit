@@ -4,22 +4,22 @@
 #include <cstdint>
 
 struct IMUOffsets {
-  int accX;
-  int accY;
-  int accZ;
+  float accX;
+  float accY;
+  float accZ;
 
-  int gyroX;
-  int gyroY;
-  int gyroZ;
+  float gyroX;
+  float gyroY;
+  float gyroZ;
 };
 
 struct IMUMeasurements {
-  int pitch;
-  int roll;
+  float pitch;
+  float roll;
 
-  int pitchRate;
-  int rollRate;
-  int yawRate;
+  float pitchRate;
+  float rollRate;
+  float yawRate;
 };
 
 struct IMUState {
@@ -30,9 +30,9 @@ struct IMUState {
 
 void InitIMU();
 void UpdateIMUMeasurements();
-int GetRollRate();
-int GetPitchRate();
-int GetYawRate();
-int GetComplementaryRoll();
-int GetComplementaryPitch();
+float GetRollRate();
+float GetPitchRate();
+float GetYawRate();
+float GetComplementaryRoll();
+float GetComplementaryPitch();
 bool IsIMUAvailable();

@@ -1,6 +1,8 @@
 #include "imu.h"
 #include "../flightController.h"
+#include "../utilities.h"
 #include "I2C.h"
+#include <cmath>
 
 constexpr uint16_t IMU_REG_ADDR = 208; // (104 << 1) 8-bit SLAVE ADDRESS
 
@@ -35,10 +37,15 @@ constexpr float RAD_TO_DEG = 180.0f / 3.141592653589793f;
 constexpr int IMU_CALIBRATION_SAMPLES = 100;
 
 // Complementary filter
-constexpr float ALPHA = 0.98f; // Complementary filter coefficient
+// tau = ALPHA * dt / (1 - ALPHA) ~ 0.2 s at 250 Hz. Lower values let motor
+// vibration on the accelerometer leak straight into the angle estimate.
+constexpr float ALPHA = 0.98f;
 static float rollAcc = 0.0f;
 static float pitchAcc = 0.0f;
-static int lastTimeMs = 0;
+// NB! Microsecond resolution: at 250 Hz the period is only 4 ms, so millisecond
+// timestamps would give up to 25% error in dt.
+static CODAL_TIMESTAMP lastTimeUs = 0;
+static bool hasLastTime = false;
 
 static IMUState imuState{
   isAvailable : false,
@@ -87,8 +94,8 @@ static void calibrateImuOffsets() {
   imuState.offsets.gyroZ = gyroZSum / IMU_CALIBRATION_SAMPLES;
   imuState.offsets.accX = accXCounts / IMU_CALIBRATION_SAMPLES;
   imuState.offsets.accY = accYCounts / IMU_CALIBRATION_SAMPLES;
-  imuState.offsets.accZ =
-      (accZCounts / IMU_CALIBRATION_SAMPLES) - static_cast<int>(ACCEL_SCALE_2G);
+  imuState.offsets.accZ = (accZCounts / IMU_CALIBRATION_SAMPLES) -
+                          ACCEL_SCALE_2G; // Calibraite to 1g.
 }
 
 static void updateGyro() {
@@ -98,16 +105,13 @@ static void updateGyro() {
       static_cast<float>(readImuReg(GYRO_YOUT) - imuState.offsets.gyroY);
   const float rawYawDps =
       static_cast<float>(readImuReg(GYRO_ZOUT) - imuState.offsets.gyroZ);
-  imuState.imu.pitchRate = static_cast<int>(rawPitchDps / GYRO_SCALE_2000_DPS);
-  imuState.imu.rollRate = static_cast<int>(rawRollDps / GYRO_SCALE_2000_DPS);
-  imuState.imu.yawRate = static_cast<int>(rawYawDps / GYRO_SCALE_2000_DPS);
+  imuState.imu.pitchRate = rawPitchDps / GYRO_SCALE_2000_DPS;
+  imuState.imu.rollRate = rawRollDps / GYRO_SCALE_2000_DPS;
+  imuState.imu.yawRate = rawYawDps / GYRO_SCALE_2000_DPS;
 
-  // uBit.serial.printf("%spitchRate=%d\x1b[0m ",
-  // imuState.imu.pitchRate < 0 ? "\x1b[31m" : "\x1b[32m",
-  // imuState.imu.pitchRate);
-  // uBit.serial.printf("%srollRate=%d\x1b[0m ",
-  // imuState.imu.rollRate < 0 ? "\x1b[31m" : "\x1b[32m",
-  // imuState.imu.rollRate);
+  // DebugValue("pitchRate", static_cast<int>(imuState.imu.pitchRate));
+  // DebugValue("rollRate", static_cast<int>(imuState.imu.rollRate));
+  // DebugValue("yawRate", static_cast<int>(imuState.imu.yawRate));
 }
 
 static void updateAccelerometer() {
@@ -122,14 +126,10 @@ static void updateAccelerometer() {
       (readImuReg(ACCEL_ZOUT) - imuState.offsets.accZ) / ACCEL_SCALE_2G);
 
   rollAcc = atan2(-ay, az) * RAD_TO_DEG;
-  pitchAcc = asin(ax) * RAD_TO_DEG; // ax is measured in g.
+  pitchAcc = asin(Clamp(ax, -1.0f, 1.0f)) * RAD_TO_DEG; // ax is measured in g.
 
-  // uBit.serial.printf("%srollAcc=%d\x1b[0m ",
-  // rollAcc < 0 ? "\x1b[31m" : "\x1b[32m",
-  // static_cast<int>(rollAcc));
-  // uBit.serial.printf("%spitchAcc=%d\x1b[0m ",
-  // pitchAcc < 0 ? "\x1b[31m" : "\x1b[32m",
-  // static_cast<int>(pitchAcc));
+  // DebugValue("rollAcc", rollAcc);
+  // DebugValue("pitchAcc", pitchAcc);
 }
 
 static void printAccelerometerMeas(float ax, float ay, float az) {
@@ -137,36 +137,28 @@ static void printAccelerometerMeas(float ax, float ay, float az) {
   int ay_mg = static_cast<int>(ay * 1000.0f);
   int az_mg = static_cast<int>(az * 1000.0f);
 
-  uBit.serial.printf("%saxMg=%d\x1b[0m ", ax_mg < 0 ? "\x1b[31m" : "\x1b[32m",
-                     ax_mg);
-  uBit.serial.printf("%sayMg=%d\x1b[0m ", ay_mg < 0 ? "\x1b[31m" : "\x1b[32m",
-                     ay_mg);
-  uBit.serial.printf("%sazMg=%d\x1b[0m ", az_mg < 0 ? "\x1b[31m" : "\x1b[32m",
-                     az_mg);
+  DebugValue("ax_mg", ax_mg);
+  DebugValue("ay_mg", ay_mg);
+  DebugValue("az_mg", az_mg);
 }
 
 static void complementaryFilter() {
-  int nowMs = uBit.systemTime();
+  const CODAL_TIMESTAMP nowUs = system_timer_current_time_us();
 
-  float dt = 0.0f;
-  if (lastTimeMs != 0) {
-    dt = (nowMs - lastTimeMs) / 1000.0f; // convert ms -> seconds
-  }
+  // First sample: no previous timestamp, so don't integrate the gyro.
+  const float dt =
+      hasLastTime ? (nowUs - lastTimeUs) / 1000000.0f : 0.0f; // us -> seconds
 
-  const float roll =
+  imuState.imu.roll =
       ALPHA * (imuState.imu.roll + GetRollRate() * dt) + (1 - ALPHA) * rollAcc;
-  const float pitch = ALPHA * (imuState.imu.pitch + GetPitchRate() * dt) +
-                      (1 - ALPHA) * pitchAcc;
+  imuState.imu.pitch = ALPHA * (imuState.imu.pitch + GetPitchRate() * dt) +
+                       (1 - ALPHA) * pitchAcc;
 
-  imuState.imu.roll = static_cast<int>(roll);
-  imuState.imu.pitch = static_cast<int>(pitch);
-  lastTimeMs = nowMs;
-  // uBit.serial.printf("%sroll=%d\x1b[0m ",
-  // imuState.imu.roll < 0 ? "\x1b[31m" : "\x1b[32m",
-  // imuState.imu.roll);
-  // uBit.serial.printf("%spitch=%d\x1b[0m ",
-  // imuState.imu.pitch < 0 ? "\x1b[31m" : "\x1b[32m",
-  // imuState.imu.pitch);
+  lastTimeUs = nowUs;
+  hasLastTime = true;
+
+  // DebugValue("roll", imuState.imu.roll);
+  // DebugValue("pitch", imuState.imu.pitch);
 }
 
 void InitIMU() {
@@ -187,7 +179,9 @@ void InitIMU() {
   }
 
   if (writeRegister(PWR_MGMT_1, PWR_MGMT_1_WAKE) ||
-      writeRegister(SAMPLE_RATE_REG, 0x07) ||
+      // 1 kHz / (1 + 3) = 250 Hz, matching the control loop. 0x07 gave 125 Hz,
+      // so every other loop iteration read a stale sample.
+      writeRegister(SAMPLE_RATE_REG, 0x03) ||
       writeRegister(GYRO_LOW_PASS_FILTER, GYRO_LOW_PASS_FILTER_VALUE) ||
       writeRegister(GYRO_CONFIG, GYRO_CONFIG_VALUE) ||
       writeRegister(ACCEL_CONFIG, 0x00) ||
@@ -197,6 +191,7 @@ void InitIMU() {
     return;
   }
 
+  uBit.display.print("C"); // Calibrating IMU
   calibrateImuOffsets();
   imuState.isAvailable = true;
 }
@@ -210,10 +205,10 @@ void UpdateIMUMeasurements() {
   complementaryFilter();
 }
 
-int GetRollRate() { return imuState.imu.rollRate; }
-int GetPitchRate() { return imuState.imu.pitchRate; }
-int GetYawRate() { return imuState.imu.yawRate; }
-int GetComplementaryRoll() { return imuState.imu.roll; }
-int GetComplementaryPitch() { return imuState.imu.pitch; }
+float GetRollRate() { return imuState.imu.rollRate; }
+float GetPitchRate() { return imuState.imu.pitchRate; }
+float GetYawRate() { return imuState.imu.yawRate; }
+float GetComplementaryRoll() { return imuState.imu.roll; }
+float GetComplementaryPitch() { return imuState.imu.pitch; }
 
 bool IsIMUAvailable() { return imuState.isAvailable; }
