@@ -102,11 +102,11 @@ $$
 
 ![img/display.jpg](../../img/display.jpg)
 
-#### Radio communication
+#### Radio protocol - ControlDatagram
 
-We use a radio channel to send packets between the hand controller and flight controller. These packets contains control variables and setpoints.
+We use a radio channel to send packets between the hand controller and flight controller. These packets contains control variables and setpoints. The radio protocol only supports datagrams of max size 32 bytes. 
 
-Packet Spec per byte:
+Datagram Spec per byte:
 | 0              | 1 ... 4       | 5 ... 8           | 9 ... 28
 ----------------------------------------------------------------
 | packet type    | system time   | serial number     | payload
@@ -119,3 +119,5 @@ The Payload is divided in two:
 - The first four payload bytes (9, 10, 11, 12) is the integer value sent
 - The following payload byte (13) is the name length
 - The following payload byte (14) is the identifying char ('P', 'A', 'R', 'T' 'Y')
+
+NB! Since the datagram is sent byte by byte, `__attribute__((packed))` is added to the structure to prevent the gcc compiler to add additional padding.
