@@ -1,5 +1,12 @@
 #include "flightController.h"
 #include "../utilities.h"
+#include "BlackBoard/I2C.h"
+#include "BlackBoard/battery.h"
+#include "BlackBoard/imu.h"
+#include "BlackBoard/servo.h"
+#include "ControlLoop/controlLoop.h"
+#include "ControlLoop/receiver.h"
+#include "view.h"
 
 static FlightState flightState{
   altitude : 0,

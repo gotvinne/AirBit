@@ -6,7 +6,7 @@
 #include "pins.h"
 #include <MicroBit.h>
 
-void TransmittData() {
+void TransmitDatagram() {
   ControlDatagram controlDatagram{
     type : DATAGRAM_TYPE,
     pitch : static_cast<int16_t>(GetPitch()),

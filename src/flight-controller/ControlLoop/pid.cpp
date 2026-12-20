@@ -1,8 +1,10 @@
 #include "pid.h"
 #include "../../utilities.h"
 #include "../BlackBoard/imu.h"
+#include "../BlackBoard/servo.h"
 #include "../flightController.h"
 #include "controlLoop.h"
+#include "receiver.h"
 
 // Throttle:
 constexpr uint8_t ARMED_THROTTLE = 5;

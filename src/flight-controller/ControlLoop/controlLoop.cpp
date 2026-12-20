@@ -1,6 +1,9 @@
 #include "controlLoop.h"
 #include "../BlackBoard/imu.h"
+#include "../BlackBoard/servo.h"
 #include "../flightController.h"
+#include "pid.h"
+#include "receiver.h"
 
 constexpr uint32_t CONTROL_FREQUENCY_HZ = 250;
 constexpr uint32_t CONTROL_PERIOD_US = 1000000 / CONTROL_FREQUENCY_HZ;

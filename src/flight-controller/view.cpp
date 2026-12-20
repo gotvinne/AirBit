@@ -1,7 +1,8 @@
 #include "view.h"
 #include "../utilities.h"
+#include "BlackBoard/battery.h"
+#include "ControlLoop/receiver.h"
 #include "flightController.h"
-#include "receiver.h"
 #include <MicroBit.h>
 #include <cmath>
 
