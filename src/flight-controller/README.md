@@ -51,3 +51,7 @@ The I2C functionality availiable in the sdk can be found [here](../../microbit-v
 - If MicroBit is able to read/write to servo motor, "M" is displayed on the screen.
 - - If *no connection* to servo motor, "NM" will be displayed on the screen.
 
+## Control loop
+
+- The **HandController** sends setpoints at *50 Hz* and updates the display at *10 Hz*. 
+- The **FlightController** consists of one main thread and a control loop fiber. The main thread (supervisor) has a frequency on *10 Hz*, while the control loop runs at *250 Hz*
