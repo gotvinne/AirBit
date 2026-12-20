@@ -6,8 +6,8 @@
 static int throttle = 0;
 static bool armed = false;
 
-const int THROTTLE_THRESHOLD = 40;
-const int THROTTLE_MIN = 5;
+const int THROTTLE_THRESHOLD = 55;
+const int THROTTLE_MIN = 0;
 
 static void onButtonB(MicroBitEvent) {
   if (armed) {
@@ -19,7 +19,7 @@ static void onButtonB(MicroBitEvent) {
 
 static void onButtonA(MicroBitEvent) {
   if (armed) {
-    throttle = (throttle >= THROTTLE_MIN) ? (throttle - 5) : 0;
+    throttle = (throttle > THROTTLE_MIN) ? (throttle - 1) : THROTTLE_MIN;
   }
   // uBit.display.print(throttle);
 }
@@ -27,7 +27,7 @@ static void onButtonA(MicroBitEvent) {
 static void onButtonAB(MicroBitEvent) {
   armed = !armed;
   if (!armed) {
-    throttle = 0; // Reset throttle
+    throttle = THROTTLE_MIN; // Reset throttle
   }
   // uBit.display.print(armed ? "1" : "0");
 }

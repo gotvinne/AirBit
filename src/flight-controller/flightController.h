@@ -1,25 +1,6 @@
 #pragma once
-#include "BlackBoard/I2C.h"
-#include "BlackBoard/imu.h"
-#include "BlackBoard/servo.h"
-#include "battery.h"
-#include "controlLoop.h"
-#include "pid.h"
-#include "receiver.h"
-#include "ultrasonicSensor.h"
-#include "view.h"
 #include <MicroBit.h>
 #include <cstdint>
-
-// FlightController.h is the umbrella header for the flight controller module,
-// which includes all the necessary headers for the flight controller
-// implementation and exposes the necessary functions and variables to be used
-// in main.cpp and other modules.
-
-#ifndef FLIGHT_CONTROLLER_H
-#define FLIGHT_CONTROLLER_H
-
-#define MICROBIT_UBIT_AS_STATIC_OBJECT
 
 constexpr int NUM_MOTORS = 4;
 constexpr uint32_t SUPERVISOR_PERIOD_MS = 100; // 10 Hz
@@ -47,12 +28,7 @@ struct FlightState {
   ManagedString errorMessage;
 };
 
-#ifdef MICROBIT_UBIT_AS_STATIC_OBJECT
-extern MicroBit uBit; // Target the same uBit as in main.cpp
-
-#else
-extern MicroBit uBit;
-#endif
+extern MicroBit uBit; // Defined in main.cpp
 
 const State &GetFlightState();
 
@@ -67,5 +43,3 @@ uint8_t *GetPropellerActuation();
 void CheckFlightState();
 
 void FlightController();
-
-#endif
