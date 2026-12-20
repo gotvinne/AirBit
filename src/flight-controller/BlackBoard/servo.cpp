@@ -57,8 +57,6 @@ static void WritePropellerActuation(uint8_t motor, uint8_t actuation) {
     failSafe();
     return;
   }
-
-  uBit.sleep(10);
 }
 
 void SetPropellerActuation() {
